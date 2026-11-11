@@ -11,7 +11,8 @@ import com.ghostlock.app.data.RunStateCodec.Steps
 object RunStateCodec {
     /**
      * Every step either backend reports, in execution order. `w*` belongs to
-     * the CVE-2026-43499 native pipeline; `c1..c3` covers the CVE-2026-64560
+     * the CVE-2026-43499 native pipeline; `c1..c3` covers the payload backends
+     * (98260 UAF->ksud late-load, 64560 kernel bridge/root child/temporary-su)
      * stages (kernel bridge, root child, temporary-su daemon).
      */
     val Steps = listOf("w1a", "w1b", "w2a", "w2b", "w3a", "w3b", "w3c", "c1", "c2", "c3")

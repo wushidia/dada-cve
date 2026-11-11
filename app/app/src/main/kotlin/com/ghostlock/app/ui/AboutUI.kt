@@ -179,6 +179,14 @@ internal fun AboutScreen(onBack: () -> Unit) {
                     uriHandler.openUri("https://github.com/quyicheng03-boop/xiaomi15-dada-cve-2026-64560")
                 }
             }
+            item(key = "oneplus13-98260") {
+                AboutLink(
+                    "CVE-2026-98260",
+                    "github.com/zjns/CVE-2026-98260",
+                ) {
+                    uriHandler.openUri("https://github.com/zjns/CVE-2026-98260")
+                }
+            }
 
             item(key = "licenses-title") {
                 SmallTitle(text = stringResource(R.string.about_open_source))

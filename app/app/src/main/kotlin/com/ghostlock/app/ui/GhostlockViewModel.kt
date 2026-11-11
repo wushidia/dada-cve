@@ -827,7 +827,7 @@ class GhostlockViewModel(
         mutableState.update { it.copy(safeModeEnabled = enabled) }
     }
 
-    /** Switches the exploit backend; CVE-2026-64560 is the default. */
+    /** Switches the exploit backend; CVE-2026-98260 is the default. */
     fun onBackendChanged(index: Int) {
         val backend = ExploitBackend.entries.getOrNull(index) ?: return
         if (backend == state.value.backend) return
@@ -885,10 +885,10 @@ class GhostlockViewModel(
         val gateFree = state.backend != ExploitBackend.Cve202643499
         val messageRes = when {
             gateFree && state.shizukuStatus != ShizukuStatus.READY ->
-                if (state.backend == ExploitBackend.Cve202664560) {
-                    R.string.run_blocked_shizuku_64560
-                } else {
-                    R.string.run_blocked_shizuku
+                when (state.backend) {
+                    ExploitBackend.Cve202664560 -> R.string.run_blocked_shizuku_64560
+                    ExploitBackend.Cve202698260 -> R.string.run_blocked_shizuku_98260
+                    ExploitBackend.Cve202643499 -> R.string.run_blocked_shizuku
                 }
 
             !gateFree && !state.executionHasProfile -> R.string.run_blocked_no_profile
@@ -924,8 +924,8 @@ class GhostlockViewModel(
             }
             return
         }
-        /* The 64560 payload only runs as the shell uid, so the Shizuku path is
-         * mandatory for that backend; no profile match is needed. */
+        /* The 98260/64560 payloads only run as the shell uid, so the Shizuku
+         * path is mandatory for those backends; no profile match is needed. */
         val useShizuku = gateFree || snapshot.shizukuEnabled
         if (useShizuku && snapshot.shizukuStatus != ShizukuStatus.READY) {
             onStatusClick()

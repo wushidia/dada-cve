@@ -264,7 +264,9 @@
     <string name="fallback_none">None</string>
     <string name="field_fallback_to">fallback_to</string>
     <string name="backend_label">Exploit backend</string>
-    <string name="backend_summary">CVE-2026-64560 is the default and runs without kernel or Android version checks</string>
+    <string name="backend_summary">CVE-2026-98260 is the default and runs without kernel or Android version checks</string>
     <string name="run_blocked_shizuku_64560">CVE-2026-64560 runs as shell uid through Shizuku; start Shizuku with ADB and grant access</string>
     <string name="kernel_profile_ready_shizuku_64560">CVE-2026-64560 ready · Shizuku shell uid</string>
+    <string name="run_blocked_shizuku_98260">CVE-2026-98260 runs as shell uid through Shizuku; start Shizuku with ADB and grant access</string>
+    <string name="kernel_profile_ready_shizuku_98260">CVE-2026-98260 ready · Shizuku shell uid</string>
 </resources>

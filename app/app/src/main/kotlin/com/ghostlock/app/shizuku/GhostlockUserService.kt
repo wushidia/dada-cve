@@ -261,10 +261,16 @@ class GhostlockUserService(private val context: Context) : IGhostlockUserService
     }
 
     /**
-     * CVE-2026-98260 Android port. The payload runs as the shell uid and, on
-     * success, promotes a fake root cred and starts the 64560 temporary-su
-     * daemon. The service only polls the daemon; it does not touch the UAF
-     * process after it starts.
+     * CVE-2026-98260 Android port (zjns fake chain). The payload runs as the
+     * shell uid: it zero-writes a real cred, swings `task->cred` at a
+     * full-capability fake cred held in the reclaimed order-1 page, clears
+     * `selinux_state.enforcing`, and then late-loads the installed manager's
+     * `libksud.so` through `/data/local/tmp/ksu_stage.sh`.
+     *
+     * The service only polls `/proc/modules`. It must never signal or destroy
+     * the payload process: after a successful plant it parks while holding the
+     * fake cred page, and tearing it down (or reaping the stale timerqueue
+     * node) panics the kernel. A reboot is the only cleanup.
      */
     override fun runCve98260(
         payload: ByteArray,
@@ -297,21 +303,25 @@ class GhostlockUserService(private val context: Context) : IGhostlockUserService
         callback: IGhostlockCallback,
         statusCallback: IGhostlockStatusCallback,
     ): Int {
-        require(Process.myUid() == Process.SHELL_UID) {
-            "Shizuku UserService uid=${Process.myUid()}, expected ${Process.SHELL_UID}"
-        }
+        /* No identity/version/hash gate: the payload decides at runtime. Only
+         * the log line keeps the diagnostics useful. */
         val procStatus = File("/proc/self/status").readText()
-        require(Regex("(?m)^Seccomp:\\s*0$").containsMatchIn(procStatus)) {
-            "Shizuku UserService is still seccomp-filtered"
-        }
-        callback.onLog("<s> CVE-2026-98260 Android port: uid=${Process.myUid()} Seccomp=0")
+        val seccomp = procStatus.lineSequence()
+            .firstOrNull { it.startsWith("Seccomp:") }
+            ?.substringAfter(':')?.trim()
+        callback.onLog("<s> CVE-2026-98260: uid=${Process.myUid()} Seccomp=$seccomp")
         val workDir = File("/data/local/tmp/ghostlock-app/cve98260").apply {
             require(isDirectory || mkdirs()) { "cannot create $absolutePath" }
         }
-        val suDir = File("/data/local/tmp/ghostlock-app/cve64560").apply {
-            require(isDirectory || mkdirs()) { "cannot create $absolutePath" }
+        /* The fake chain hands root to KernelSU, so the 64560 temporary-su is
+         * not part of it; it is written only when the caller still supplies it
+         * so an older app build keeps working. */
+        if (su.isNotEmpty()) {
+            val suDir = File("/data/local/tmp/ghostlock-app/cve64560").apply {
+                require(isDirectory || mkdirs()) { "cannot create $absolutePath" }
+            }
+            writePayload(suDir, "cve-64560-su", su)
         }
-        val suFile = writePayload(suDir, "cve-64560-su", su)
         val payloadFile = writePayload(workDir, "cve-2026-98260-uid0", payload)
         callback.onLog("<s> payload: ${payloadFile.absolutePath} (${payload.size}B)")
         if (!debugDir.isNullOrEmpty()) callback.onLog("<s> debug dir: $debugDir")
@@ -327,8 +337,9 @@ class GhostlockUserService(private val context: Context) : IGhostlockUserService
         runCatching { logFile.delete() }
         statusCallback.onStatus("c1", "in_progress")
         callback.onLog("<b> starting CVE-2026-98260 UAF process (fake cred -> ksud late-load)")
-        // "fake" is YuKongA's chain: swing task->cred at a full-cap fake cred,
-        // clear selinux_state.enforcing, then exec ksud late-load for this KMI.
+        /* "fake" selects the zjns chain: real-cred zero write for the child,
+         * task->cred swing at the full-cap fake cred, selinux off, then ksud
+         * late-load for this KMI (android15-6.6). */
         val process = ProcessBuilder(payloadFile.absolutePath, "fake")
             .directory(workDir)
             .redirectErrorStream(true)
@@ -372,7 +383,9 @@ class GhostlockUserService(private val context: Context) : IGhostlockUserService
     /** Report the real KernelSU context so success is not a proxy signal. */
     private fun logKernelSuIdentity(callback: IGhostlockCallback) {
         val out = runCatching {
-            ProcessBuilder("su", "-c", "id")
+            val su = listOf("/system/bin/su", "/system/xbin/su", "su")
+                .firstOrNull { it.startsWith("/") && File(it).canExecute() } ?: "su"
+            ProcessBuilder(su, "-c", "id; cat /proc/self/attr/current")
                 .redirectErrorStream(true)
                 .start()
                 .inputStream.bufferedReader()
@@ -428,10 +441,17 @@ class GhostlockUserService(private val context: Context) : IGhostlockUserService
         callback: IGhostlockCallback,
     ) {
         val pump = SimpleLogPump(logFile, callback)
-        while (!Thread.currentThread().isInterrupted) {
-            runCatching { pump.pump() }
-            if (!process.isAlive) break
-            Thread.sleep(200)
+        try {
+            while (!Thread.currentThread().isInterrupted) {
+                runCatching { pump.pump() }
+                if (!process.isAlive) break
+                Thread.sleep(200)
+            }
+        } catch (_: InterruptedException) {
+            /* The runner interrupts this thread once the result is known; an
+             * escaping InterruptedException would kill the whole user service
+             * process (FATAL EXCEPTION in ghostlock-cve98260-log). */
+            Thread.currentThread().interrupt()
         }
         pump.finish()
     }

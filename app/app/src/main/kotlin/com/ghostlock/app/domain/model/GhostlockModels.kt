@@ -5,14 +5,18 @@ data class CpuPair(val primary: Int, val consumer: Int) {
 }
 
 /**
- * Exploit backend. CVE-2026-64560 is the shipped default: it runs the
- * CVE-2026-64560 payload (fanout/rotate) as the shell uid through Shizuku and
- * starts the current-boot temporary-su daemon. CVE-2026-43499 keeps the
- * original in-process native pipeline.
+ * Exploit backend. CVE-2026-98260 is the shipped default: it runs the
+ * POSIX-CPU-timer payload as the shell uid through Shizuku, zero-writes the
+ * child's real cred, swings `task->cred` at a full-capability fake cred in the
+ * reclaimed order-1 page, clears `selinux_state.enforcing` and late-loads the
+ * installed manager's `libksud.so` for this boot.
+ *
+ * CVE-2026-64560 keeps its Xiaomi 15 fanout/rotate payload and the temporary-su
+ * daemon; CVE-2026-43499 keeps the original in-process native pipeline.
  */
 enum class ExploitBackend(val token: String) {
-    Cve202664560("cve_2026_64560"),
     Cve202698260("cve_2026_98260"),
+    Cve202664560("cve_2026_64560"),
     Cve202643499("cve_2026_43499"),
     ;
 
@@ -25,7 +29,7 @@ enum class ExploitBackend(val token: String) {
 
     companion object {
         fun fromToken(token: String?): ExploitBackend =
-            entries.firstOrNull { it.token == token } ?: Cve202664560
+            entries.firstOrNull { it.token == token } ?: Cve202698260
     }
 }
 
@@ -33,7 +37,7 @@ data class KernelSnapshot(
     val deviceName: String,
     val kernelRelease: String,
     val socName: String = "",
-    val backend: ExploitBackend = ExploitBackend.Cve202664560,
+    val backend: ExploitBackend = ExploitBackend.Cve202698260,
     val kernelSupported: Boolean,
     val cpuPairs: List<CpuPair>,
     val cpuPairLabels: List<String>,

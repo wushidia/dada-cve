@@ -264,7 +264,9 @@
     <string name="fallback_none">无</string>
     <string name="field_fallback_to">回退目标</string>
     <string name="backend_label">漏洞后端</string>
-    <string name="backend_summary">默认使用 CVE-2026-64560，不检查系统或内核版本</string>
+    <string name="backend_summary">默认使用 CVE-2026-98260，不检查系统或内核版本</string>
     <string name="run_blocked_shizuku_64560">CVE-2026-64560 需要通过 Shizuku 以 shell 身份运行；请用 ADB 启动 Shizuku 并授权</string>
     <string name="kernel_profile_ready_shizuku_64560">CVE-2026-64560 已就绪 · Shizuku shell 身份</string>
+    <string name="run_blocked_shizuku_98260">CVE-2026-98260 需要通过 Shizuku 以 shell 身份运行；请用 ADB 启动 Shizuku 并授权</string>
+    <string name="kernel_profile_ready_shizuku_98260">CVE-2026-98260 已就绪 · Shizuku shell 身份</string>
 </resources>

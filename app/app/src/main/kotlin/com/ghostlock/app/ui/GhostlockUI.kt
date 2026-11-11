@@ -107,7 +107,7 @@ data class GhostlockUiState(
     val deviceName: String = "",
     val kernelRelease: String = "",
     val socName: String = "",
-    val backend: ExploitBackend = ExploitBackend.Cve202664560,
+    val backend: ExploitBackend = ExploitBackend.Cve202698260,
     val kernelSupported: Boolean = false,
     val shizukuEnabled: Boolean = false,
     val shizukuStatus: ShizukuStatus = ShizukuStatus.NOT_REQUIRED,
@@ -963,8 +963,8 @@ private fun ActivationStatusCard(
         )
     }
     val summary = when {
-        ready && backend == ExploitBackend.Cve202664560 && shizukuEnabled ->
-            R.string.kernel_profile_ready_shizuku_64560
+        ready && backend == ExploitBackend.Cve202698260 && shizukuEnabled ->
+            R.string.kernel_profile_ready_shizuku_98260
 
         ready && shizukuEnabled -> R.string.kernel_profile_ready_shizuku
         ready -> R.string.kernel_profile_ready

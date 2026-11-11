@@ -14,16 +14,14 @@ plugins {
 layout.buildDirectory.set(rootProject.layout.buildDirectory.dir("app"))
 
 val appName = "GhostLock"
-val appVersionName = "1.3"
+val appVersionName = "1.4"
 
-val gitVersionCode = runCatching {
-    providers.exec {
-        commandLine("git", "rev-list", "--count", "HEAD")
-    }.standardOutput.asText.get().trim().toInt()
-}.getOrElse {
-    logger.warn("git rev-list failed (${it.message}); versionCode falls back to 1")
-    1
-}
+/* versionCode is explicit instead of `git rev-list --count HEAD`: the clone
+ * that builds the APK may have a different history depth (the app is also
+ * vendored as a subtree of another repository), and a count-based code would
+ * then go backwards and refuse to install over an older build. Bump it
+ * together with appVersionName. 1.3 shipped as 84. */
+val appVersionCode = 90
 
 val buildInfoSrc = layout.buildDirectory.dir("generated/source/buildInfo")
 
@@ -67,7 +65,7 @@ android {
         applicationId = "com.ghostlock.app"
         minSdk = 31
         targetSdk = 37
-        versionCode = gitVersionCode
+        versionCode = appVersionCode
         versionName = appVersionName
     }
     androidResources {
@@ -150,7 +148,7 @@ androidComponents {
 }
 
 base {
-    archivesName.set("$appName-v$appVersionName($gitVersionCode)")
+    archivesName.set("$appName-v$appVersionName($appVersionCode)")
 }
 
 kotlin {

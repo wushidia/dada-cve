@@ -93,7 +93,7 @@ class AndroidGhostlockRepository(context: Context) : GhostlockRepository {
     private var selectedCpuPair = 0
     private var safeModeEnabled = false
     private var forceAttackTest = false
-    private var backend = ExploitBackend.Cve202664560
+    private var backend = ExploitBackend.Cve202698260
     private var shizukuEnabled = false
     /** True once the user flipped the toggle; only then does it override the
      * profile suggestion (PROFILE-SUGGEST-01). */
@@ -154,14 +154,14 @@ class AndroidGhostlockRepository(context: Context) : GhostlockRepository {
 
     override suspend fun snapshot(): KernelSnapshot {
         val release = System.getProperty("os.version", "unknown").orEmpty()
-        /* CVE-2026-64560 is the default backend and is deliberately gate-free:
+        /* CVE-2026-98260 is the default backend and is deliberately gate-free:
          * it does not require a matching kernel profile, Android release or
          * kernel build. The payload itself decides what it can do at runtime. */
         val gateFree = backend != ExploitBackend.Cve202643499
         /* PROFILE-SUGGEST-01: recommend_shizuku is a suggestion. It seeds the
          * toggle until the user makes an explicit choice, which then overrides
-         * it in both directions. The 64560 payload must run as the shell uid,
-         * so Shizuku is required rather than recommended. */
+         * it in both directions. Both payload backends must run as the shell
+         * uid, so Shizuku is required rather than recommended. */
         val recommendShizuku = gateFree || release in builtinProfiles.recommendShizuku ||
             importedOffsetsRecommendShizuku(release)
         val shizukuActive = if (gateFree) true
@@ -220,7 +220,7 @@ class AndroidGhostlockRepository(context: Context) : GhostlockRepository {
     }
 
     override fun setShizukuEnabled(enabled: Boolean) {
-        /* 64560 always needs the shell uid; never let the toggle hide that. */
+        /* 64560/98260 always need the shell uid; never let the toggle hide that. */
         val effective = enabled || backend != ExploitBackend.Cve202643499
         shizukuEnabled = effective
         shizukuPreferenceSet = true
@@ -683,14 +683,11 @@ class AndroidGhostlockRepository(context: Context) : GhostlockRepository {
                 onLog("<s> error: cannot read CVE-2026-98260 payload: ${it.message}")
                 return 1
             }
-        val su = runCatching { readAsset("cve64560/cve-2026-64560-su") }
-            .getOrElse {
-                onLog("<s> error: cannot read temporary-su payload: ${it.message}")
-                return 1
-            }
-        onLog("<k> payloads: cve98260=${payload.size}B su=${su.size}B")
+        onLog("<k> payload: cve98260=${payload.size}B (fake cred -> ksud late-load)")
         resetRunState()
-        return shizukuRunner.runCve98260(payload, su, debugDir, onLog) { step, stepStatus ->
+        /* The fake chain hands root to KernelSU, not to the 64560 temporary-su
+         * daemon, so no su payload is passed in. */
+        return shizukuRunner.runCve98260(payload, ByteArray(0), debugDir, onLog) { step, stepStatus ->
             if (stepStatus == "disabled") clearRunState() else applyRunStatus(step, stepStatus)
         }
     }
